@@ -27,18 +27,18 @@ export async function getInventoryForecast(lookbackDays: number = 30): Promise<S
 
   const consumption = await prisma.$queryRaw<any[]>`
     SELECT
-      p.id as productId,
-      COUNT(DISTINCT DATE(oia.createdAt)) as days_with_sales,
+      p.id as "productId",
+      COUNT(DISTINCT DATE(o."createdAt")) as days_with_sales,
       SUM(oia.quantity) as total_qty_sold,
       AVG(CAST(oia.quantity as FLOAT)) as avg_qty_per_order
-    FROM Product p
-    LEFT JOIN OrderItem oi ON p.id = oi.productId
-    LEFT JOIN OrderItemAllocation oia ON oi.id = oia.orderItemId
-    LEFT JOIN [Order] o ON oi.orderId = o.id
-    WHERE p.isDeleted = 0
+    FROM "Product" p
+    LEFT JOIN "OrderItem" oi ON p.id = oi."productId"
+    LEFT JOIN "OrderItemAllocation" oia ON oi.id = oia."orderItemId"
+    LEFT JOIN "Order" o ON oi."orderId" = o.id
+    WHERE p."isDeleted" = false
       AND o.status IN ('Completed', 'Store_Confirmed')
-      AND oia.createdAt >= ${startDate}
-      AND oia.createdAt <= ${endDate}
+      AND o."createdAt" >= ${startDate}
+      AND o."createdAt" <= ${endDate}
     GROUP BY p.id
   `;
 
@@ -104,23 +104,24 @@ export async function getFastMovingItems(limit: number = 20): Promise<any[]> {
   const startDate = new Date(endDate.getTime() - 30 * 24 * 60 * 60 * 1000);
 
   return await prisma.$queryRaw<any[]>`
-    SELECT TOP ${limit}
+    SELECT
       p.id,
       p.name,
       p.sku,
       SUM(oia.quantity) as total_qty_30d,
-      COUNT(DISTINCT oi.orderId) as order_count,
+      COUNT(DISTINCT oi."orderId") as order_count,
       AVG(CAST(oia.quantity as FLOAT)) as avg_per_order
-    FROM Product p
-    INNER JOIN OrderItem oi ON p.id = oi.productId
-    INNER JOIN OrderItemAllocation oia ON oi.id = oia.orderItemId
-    INNER JOIN [Order] o ON oi.orderId = o.id
-    WHERE p.isDeleted = 0
+    FROM "Product" p
+    INNER JOIN "OrderItem" oi ON p.id = oi."productId"
+    INNER JOIN "OrderItemAllocation" oia ON oi.id = oia."orderItemId"
+    INNER JOIN "Order" o ON oi."orderId" = o.id
+    WHERE p."isDeleted" = false
       AND o.status IN ('Completed', 'Store_Confirmed')
-      AND oia.createdAt >= ${startDate}
-      AND oia.createdAt <= ${endDate}
+      AND o."createdAt" >= ${startDate}
+      AND o."createdAt" <= ${endDate}
     GROUP BY p.id, p.name, p.sku
     ORDER BY total_qty_30d DESC
+    LIMIT ${limit}
   `;
 }
 
@@ -129,21 +130,22 @@ export async function getSlowMovingItems(limit: number = 20): Promise<any[]> {
   const startDate = new Date(endDate.getTime() - 90 * 24 * 60 * 60 * 1000);
 
   return await prisma.$queryRaw<any[]>`
-    SELECT TOP ${limit}
+    SELECT
       p.id,
       p.name,
       p.sku,
       SUM(b.quantity) as total_on_hand,
       COALESCE(SUM(oia.quantity), 0) as total_qty_90d,
-      DATEDIFF(DAY, MAX(COALESCE(oia.createdAt, b.receivedDate)), GETDATE()) as days_since_last_movement
-    FROM Product p
-    INNER JOIN Batch b ON p.id = b.productId
-    LEFT JOIN OrderItem oi ON p.id = oi.productId
-    LEFT JOIN OrderItemAllocation oia ON oi.id = oia.orderItemId
-    LEFT JOIN [Order] o ON oi.orderId = o.id AND (o.status IN ('Completed', 'Store_Confirmed') AND oia.createdAt >= ${startDate})
-    WHERE p.isDeleted = 0
+      EXTRACT(DAY FROM NOW() - MAX(COALESCE(o."createdAt", b."receivedDate"))) as days_since_last_movement
+    FROM "Product" p
+    INNER JOIN "Batch" b ON p.id = b."productId"
+    LEFT JOIN "OrderItem" oi ON p.id = oi."productId"
+    LEFT JOIN "OrderItemAllocation" oia ON oi.id = oia."orderItemId"
+    LEFT JOIN "Order" o ON oi."orderId" = o.id AND (o.status IN ('Completed', 'Store_Confirmed') AND o."createdAt" >= ${startDate})
+    WHERE p."isDeleted" = false
     GROUP BY p.id, p.name, p.sku
     HAVING COALESCE(SUM(oia.quantity), 0) < 5 AND SUM(b.quantity) > 0
     ORDER BY total_qty_90d ASC, days_since_last_movement DESC
+    LIMIT ${limit}
   `;
 }

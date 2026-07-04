@@ -10,12 +10,12 @@ export async function search(req: AuthenticatedRequest, res: Response) {
     }
 
     const customers = await prisma.customer.findMany({
-      where: { customerName: { contains: q } },
+      where: { customerName: { contains: q, mode: 'insensitive' } },
       take: 10
     });
 
     const invoices = await prisma.invoice.findMany({
-      where: { OR: [{ invoiceNumber: { contains: q } }, { customer: { customerName: { contains: q } } }] },
+      where: { OR: [{ invoiceNumber: { contains: q, mode: 'insensitive' } }, { customer: { customerName: { contains: q, mode: 'insensitive' } } }] },
       include: { customer: true },
       take: 10
     });

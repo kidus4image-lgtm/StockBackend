@@ -130,7 +130,7 @@ export async function chat(req: AuthenticatedRequest, res: Response) {
       .join("\n");
 
     const context = `
-You are RetailFlow AI, an intelligent assistant for a premium retail inventory, sales, and payment management system named "RetailFlow".
+You are Nexlify AI, an intelligent assistant for a premium retail inventory, sales, and payment management system named "Nexlify".
 Answer the user's questions using the provided retail data.
 
 Current application data:
@@ -157,7 +157,7 @@ ${bankSummary}
     `;
 
     const systemInstruction = `
-You are RetailFlow AI, a premium retail management assistant.
+You are Nexlify AI, a premium retail management assistant.
 You must analyze the user's question relative to the provided retail data.
 You must reply in a specific JSON format matching the schema below.
 Response Schema:

@@ -143,7 +143,7 @@ export async function getFiltered(req: AuthenticatedRequest, res: Response) {
     if (startDate) where.invoiceDate = { ...where.invoiceDate, gte: new Date(startDate as string) };
     if (endDate) where.invoiceDate = { ...where.invoiceDate, lte: new Date(endDate as string) };
     if (salesType) where.salesType = salesType;
-    if (customerName) where.customer = { customerName: { contains: customerName as string } };
+    if (customerName) where.customer = { customerName: { contains: customerName as string, mode: 'insensitive' } };
 
     const invoices = await prisma.invoice.findMany({
       where,

@@ -1,0 +1,36 @@
+node_modules/
+
+# Compiled TypeScript output
+*.js.map
+/app.js
+/index.js
+/seed.js
+/seed-orders.js
+/test-customers.js
+/permissions.js
+/index.d.ts
+/seed.d.ts
+/seed-orders.d.ts
+/test-customers.d.ts
+/permissions.d.ts
+controllers/**/*.js
+routes/**/*.js
+services/**/*.js
+middleware/**/*.js
+config/**/*.js
+utils/**/*.js
+
+# Environment secrets
+.env
+.env.local
+.env.production
+pos-connections.json
+
+# Log files
+*.log
+
+# Uploads (runtime data, not source)
+uploads/
+
+# Test artifacts
+test-body.json

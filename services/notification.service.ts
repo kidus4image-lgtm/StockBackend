@@ -338,7 +338,7 @@ export async function checkExpiringProducts() {
     const existing = await prisma.notification.findFirst({
       where: {
         type: 'expiry_alert',
-        message: { contains: batch.batchNumber }
+        message: { contains: batch.batchNumber, mode: 'insensitive' }
       }
     });
     if (existing) continue;
@@ -380,7 +380,7 @@ export async function checkOverdueInvoices() {
     const existing = await prisma.notification.findFirst({
       where: {
         type: 'invoice_overdue',
-        message: { contains: invoice.invoiceNumber }
+        message: { contains: invoice.invoiceNumber, mode: 'insensitive' }
       }
     });
     if (existing) continue;

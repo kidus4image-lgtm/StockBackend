@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlserver"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -143,7 +143,7 @@ model Payment {
   invoiceId     Int
   invoice       Invoice   @relation(fields: [invoiceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   savedBy       String?
-  photo         String?   @db.VarChar(Max)
+  photo         String?   @db.Text
   overpayment           Float     @default(0)
   creditSourcePaymentId Int?
   bulkPaymentId         String?   @db.VarChar(36)
@@ -196,9 +196,9 @@ model SystemSettings {
   expiryNotificationDays Int     @default(60)
   expiryDisplayType     String   @default("long") // "long" or "short"
   blockDirectInvoice     Boolean @default(false)
-  posConnections         String? @db.VarChar(Max)
+  posConnections         String? @db.Text
   companyName           String?
-  companyLogo           String?  @db.VarChar(Max)
+  companyLogo           String?  @db.Text
   companyAddress        String?
   companyPhone          String?
   registrationNumber    String?
