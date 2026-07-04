@@ -1,0 +1,447 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlserver"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  username     String    @unique
+  passwordHash String
+  role         String    @default("sales_user") // admin, manager, finance, store_user, sales_user
+  employeeId   Int?
+  employee     Employee? @relation(fields: [employeeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  customerId   Int?
+  customer     Customer? @relation(fields: [customerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  notifications     Notification[]
+  pushSubscriptions PushSubscription[]
+  createdAt         DateTime            @default(now())
+  updatedAt      DateTime         @updatedAt
+}
+
+model Department {
+  id             Int        @id @default(autoincrement())
+  departmentName String     @unique
+  employees      Employee[]
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+}
+
+model Employee {
+  id           Int        @id @default(autoincrement())
+  firstName    String
+  middleName   String
+  lastName     String
+  idNumber     String     @unique
+  departmentId Int
+  department   Department @relation(fields: [departmentId], references: [id])
+  customers    Customer[]
+  invoices     Invoice[]
+  users        User[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model Customer {
+  id                Int       @id @default(autoincrement())
+  customerName      String
+  tinNumber         String?
+  posConsumerId     Int?
+  address           String?
+  phoneNumber       String?
+  emailAddress      String?
+  contactPerson     String?
+  salesRepId        Int?
+  salesRep          Employee? @relation(fields: [salesRepId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  chatId            String?
+  userName          String?
+  licenceDate       DateTime?
+  expDate           DateTime?
+  waitDays          Int?
+  balance           Float?    @default(0)
+  totalPurchase     Float?    @default(0)
+  totalCredit       Float?    @default(0)
+  totalCash         Float?    @default(0)
+  totalCreditPayed  Float?    @default(0)
+  totalCashPayed    Float?    @default(0)
+  uncollectedCheque Float?    @default(0)
+  bouncedCheques    Float?    @default(0)
+  totalPayed        Float?    @default(0)
+  extraPayed        Float?    @default(0)
+  invoices          Invoice[]
+  reminders         Reminder[]
+  orders            Order[]
+  users             User[]
+  ledgerEntries     CustomerLedger[]
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([posConsumerId])
+}
+
+model Bank {
+  id            Int      @id @default(autoincrement())
+  bankName      String
+  branchName    String?
+  accountNumber String
+  balance       Float    @default(0)
+  ledgerEntries BankLedger[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Invoice {
+  id                 Int       @id @default(autoincrement())
+  customerId         Int
+  customer           Customer  @relation(fields: [customerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  invoiceNumber      String    @unique
+  invoiceDate        DateTime?
+  salesRepId         Int?
+  salesRep           Employee? @relation(fields: [salesRepId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  salesType          String?   // e.g. "Cash" or "Credit"
+  amount             Float
+  paymentDate        DateTime?
+  totalPayed         Float     @default(0)
+  uncollectedPayment Float     @default(0)
+  remainingPayment   Float
+  status             String    @default("Active")
+  includeWithhold    Boolean?  @default(false)
+  fsNumber           String?
+  importedDate       DateTime?
+  importedBy         String?
+  payedIn            String?
+  invoicedDate       DateTime?
+  withhold           Float?    @default(0) // Withholding amount
+  crv                String?
+  orderId            Int?
+  order              Order?    @relation(fields: [orderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  payments           Payment[]
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+}
+
+model Payment {
+  id            Int       @id @default(autoincrement())
+  amount        Float
+  paymentMethod String    // "Cash" or "Cheque"
+  bank          String?
+  chequeNumber  String?
+  slipNumber    String?
+  status        String    // "Uncollected", "Deposited", "Collected", "Bounced", "Void"
+  dueDate       DateTime?
+  receivedDate  DateTime?
+  clearedDate   DateTime?
+  depositBank   String?
+  depositDate   DateTime?
+  bounceReason  String?   // "NSF", "StopPayment", "AccountClosed", "SignatureMismatch", "Other"
+  bouncedDate   DateTime?
+  notes         String?   // Internal payment notes
+  voidReason    String?   // Required when voiding
+  invoiceId     Int
+  invoice       Invoice   @relation(fields: [invoiceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  savedBy       String?
+  photo         String?   @db.VarChar(Max)
+  overpayment           Float     @default(0)
+  creditSourcePaymentId Int?
+  bulkPaymentId         String?   @db.VarChar(36)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([bulkPaymentId])
+}
+
+model Reminder {
+  id         Int      @id @default(autoincrement())
+  customerId Int
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  message    String
+  isResolved Boolean  @default(false)
+  resolvedAt DateTime?
+  resolvedBy Int?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model PushSubscription {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  message   String
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model SystemSettings {
+  id                    Int      @id @default(1)
+  withholdPercent       Float    @default(2.0)
+  creditGraceDays       Int      @default(30)
+  cashGraceDays         Int      @default(3)
+  expiryNotificationDays Int     @default(60)
+  expiryDisplayType     String   @default("long") // "long" or "short"
+  blockDirectInvoice     Boolean @default(false)
+  posConnections         String? @db.VarChar(Max)
+  companyName           String?
+  companyLogo           String?  @db.VarChar(Max)
+  companyAddress        String?
+  companyPhone          String?
+  registrationNumber    String?
+  reportAccentColor     String?  @default("#174f49") // Hex color for report accents
+  updatedAt             DateTime @updatedAt
+}
+
+model Product {
+  id               Int                   @id @default(autoincrement())
+  name             String                @unique
+  sku              String                @unique
+  description      String?
+  price            Float
+  minStock         Int                   @default(0)
+  purchaseUnit     String                @default("Unit")
+  sellingUnit      String                @default("Unit")
+  conversionFactor Float                 @default(1)
+  isDeleted        Boolean               @default(false)
+  showOnPriceList  Boolean               @default(true)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  batches          Batch[]
+  adjustments      InventoryAdjustment[]
+  priceHistory     ProductPriceHistory[]
+  orderItems       OrderItem[]
+  purchaseOrderItems PurchaseOrderItem[]
+  purchaseReceiptItems PurchaseReceiptItem[]
+}
+
+model Batch {
+  id              Int                   @id @default(autoincrement())
+  productId       Int
+  product         Product               @relation(fields: [productId], references: [id], onDelete: Cascade)
+  batchNumber     String
+  quantity        Int                   @default(0)
+  reservedQuantity Int                  @default(0)
+  initialQuantity Int                   @default(0)
+  purchasePrice   Float
+  expiryDate      DateTime?
+  receivedDate    DateTime              @default(now())
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  adjustments     InventoryAdjustment[]
+  allocations     OrderItemAllocation[]
+
+  @@unique([productId, batchNumber])
+}
+
+model InventoryAdjustment {
+  id              Int      @id @default(autoincrement())
+  productId       Int
+  product         Product  @relation(fields: [productId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  batchId         Int?
+  batch           Batch?   @relation(fields: [batchId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  adjustmentType  String   // "Addition" or "Reduction"
+  quantityChanged Int
+  reason          String
+  adjustedBy      String
+  createdAt       DateTime @default(now())
+}
+
+model ProductPriceHistory {
+  id          Int      @id @default(autoincrement())
+  productId   Int
+  product     Product  @relation(fields: [productId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  oldPrice    Float
+  newPrice    Float
+  changedBy   String   // username of who made the change
+  reason      String?
+  createdAt   DateTime @default(now())
+
+  @@index([productId])
+}
+
+model Order {
+  id                 Int         @id @default(autoincrement())
+  orderNumber        String      @unique
+  customerId         Int
+  customer           Customer    @relation(fields: [customerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  status             String      @default("Pending") // "Pending", "Customer_Confirmed", "Finance_Approved", "Manager_Approved", "Store_Confirmed", "Completed", "Rejected"
+  salesType          String      @default("Credit") // "Cash" or "Credit"
+  totalAmount        Float       @default(0)
+  createdBy          String?     // Username of creator
+  customerConfirmedBy String?    // Username of order creator who confirmed
+  customerConfirmedAt DateTime?  // When creator confirmed
+  managerApprovedBy  String?     // Username of manager who approved
+  managerApprovedAt  DateTime?   // When manager approved
+  financeApprovedBy  String?     // Username of finance approver
+  financeApprovedAt  DateTime?   // When finance approved
+  storeConfirmedBy   String?     // Username of store manager
+  cashierConfirmedBy String?     // Username of cashier
+  rejectedBy         String?     // Username who rejected
+  rejectReason       String?     // Reason for rejection
+  items              OrderItem[]
+  invoices           Invoice[]
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+}
+
+model OrderItem {
+  id        Int      @id @default(autoincrement())
+  orderId   Int
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId Int
+  product   Product  @relation(fields: [productId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  quantity  Int
+  price     Float    // Price at the time of order creation
+  allocations OrderItemAllocation[]
+}
+
+model OrderItemAllocation {
+  id          Int       @id @default(autoincrement())
+  orderItemId Int
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  batchId     Int
+  batch       Batch     @relation(fields: [batchId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  quantity    Int
+}
+
+model Supplier {
+  id           Int       @id @default(autoincrement())
+  name         String    @unique
+  contactPerson String?
+  phone        String?
+  email        String?
+  address      String?
+  tinNumber    String?   @unique
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  purchaseOrders PurchaseOrder[]
+  purchaseReceipts PurchaseReceipt[]
+}
+
+model PurchaseOrder {
+  id           Int       @id @default(autoincrement())
+  poNumber     String    @unique
+  supplierId   Int
+  supplier     Supplier  @relation(fields: [supplierId], references: [id])
+  status          String    @default("Draft") // "Draft", "Submitted", "Manager_Approved", "Sent", "Partial_Received", "Received", "Cancelled", "Rejected"
+  orderDate       DateTime  @default(now())
+  expectedDate    DateTime?
+  totalAmount     Float     @default(0)
+  notes           String?
+  createdBy       String?
+  submittedBy     String?
+  submittedAt     DateTime?
+  approvedBy      String?
+  approvedAt      DateTime?
+  rejectedBy      String?
+  rejectedAt      DateTime?
+  rejectionReason String?
+  sentBy          String?
+  sentAt          DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  items        PurchaseOrderItem[]
+  receipts     PurchaseReceipt[]
+}
+
+model PurchaseOrderItem {
+  id               Int       @id @default(autoincrement())
+  purchaseOrderId  Int
+  purchaseOrder    PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  productId        Int
+  product          Product   @relation(fields: [productId], references: [id], onDelete: NoAction)
+  quantity         Int
+  purchasePrice    Float
+  receivedQuantity Int       @default(0)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  receiptItems     PurchaseReceiptItem[]
+}
+
+model PurchaseReceipt {
+  id                 Int       @id @default(autoincrement())
+  receiptNumber      String    @unique
+  purchaseType       String    @default("PO_Backed") // "PO_Backed" | "Direct"
+  purchaseOrderId    Int?
+  purchaseOrder      PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  supplierId         Int
+  supplier           Supplier  @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  supplierInvoiceNo  String?
+  receivedDate       DateTime  @default(now())
+  receivedBy         String?
+  notes              String?
+  isVoided           Boolean   @default(false)
+  voidedBy           String?
+  voidedAt           DateTime?
+  voidReason         String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  items              PurchaseReceiptItem[]
+}
+
+model PurchaseReceiptItem {
+  id                  Int       @id @default(autoincrement())
+  purchaseReceiptId   Int
+  purchaseReceipt     PurchaseReceipt @relation(fields: [purchaseReceiptId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  purchaseOrderItemId Int?
+  purchaseOrderItem   PurchaseOrderItem? @relation(fields: [purchaseOrderItemId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  productId           Int
+  product             Product   @relation(fields: [productId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  batchNumber         String
+  quantity            Int
+  purchasePrice       Float
+  expiryDate          DateTime?
+
+  @@unique([purchaseReceiptId, batchNumber])
+}
+
+model CustomerLedger {
+  id          Int      @id @default(autoincrement())
+  customerId  Int
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  date        DateTime @default(now())
+  type        String
+  description String   @db.VarChar(500)
+  debit       Float    @default(0)
+  credit      Float    @default(0)
+  invoiceId   Int?
+  paymentId   Int?
+  createdAt   DateTime @default(now())
+
+  @@index([customerId])
+}
+
+model BankLedger {
+  id          Int      @id @default(autoincrement())
+  bankId      Int
+  bank        Bank     @relation(fields: [bankId], references: [id], onDelete: Cascade)
+  date        DateTime @default(now())
+  type        String
+  description String   @db.VarChar(500)
+  debit       Float    @default(0)
+  credit      Float    @default(0)
+  paymentId   Int?
+  invoiceId   Int?
+  createdAt   DateTime @default(now())
+
+  @@index([bankId])
+}
